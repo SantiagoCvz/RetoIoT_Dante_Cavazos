@@ -1,15 +1,21 @@
 # pip install pymssql flask flask-cors requests
+# pip install pymssql flask flask-cors requests
 from flask import Flask, jsonify, request
 import pymssql
-import os
 
 app = Flask(__name__)
 
-# --- Configuración de la Conexión a MSSQL ---
+# --- Configuración de la Conexión a SQL  ---
 SERVER = 'localhost'
 DATABASE = 'master'
 USERNAME = 'sa'
 PASSWORD = 'YourPassword123!'
+
+# Columnas de la tabla LecturasCimbra que se pueden escribir
+# (id y fecha las genera SQL Server solo)
+CAMPOS = ['temp_nucleo_DS18B20', 'temp_aire1_1DHT11', 'hum_aire1_1DHT11', 'temp_aire2_2DHT11',
+          'hum_aire2_2DHT11', 'hum_suelo_crudo_HD38', 'hum_suelo_calibrado_HD38']
+
 
 def get_db_connection():
     try:
@@ -25,16 +31,35 @@ def get_db_connection():
         print(f"Error al conectar a la DB: {e}")
         return None
 
-# --- Rutas de la API (Servicios CRUD) ---
 
-@app.route('/personajes', methods=['POST'])
-def crear_personaje():
-    data = request.get_json()
-    nombre = data.get('nombre')
-    correo = data.get('correo')
-    
-    if not nombre or not correo:
-        return jsonify({"mensaje": "Faltan datos (nombre o correo)"}), 400
+def es_numero_o_null(valor):
+    # Acepta números (int/float) o null; rechaza texto, listas, true/false, etc.
+    return valor is None or (isinstance(valor, (int, float)) and not isinstance(valor, bool))
+
+
+def formatear(lectura):
+    # La fecha viene como datetime de Python; se manda como texto ISO (2026-11-25T18:30:00)
+    if lectura and lectura.get('fecha') is not None:
+        lectura['fecha'] = lectura['fecha'].isoformat()
+    return lectura
+
+# --- Seccion de servicios CRUD ---
+
+@app.route('/lecturas', methods=['POST'])
+def crear_lectura():
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"mensaje": "Faltan datos (JSON vacío o inválido)"}), 400
+
+    valores = []
+    for campo in CAMPOS:
+        valor = data.get(campo)
+        if not es_numero_o_null(valor):
+            return jsonify({"mensaje": f"'{campo}' debe ser número o null"}), 400
+        valores.append(valor)
+
+    if all(v is None for v in valores):
+        return jsonify({"mensaje": "La lectura no trae ningún dato de sensor"}), 400
 
     conn = get_db_connection()
     if conn is None:
@@ -42,12 +67,14 @@ def crear_personaje():
 
     cursor = conn.cursor()
     try:
-        # La tabla ya está creada con IDENTITY(1,1) para id. No se necesita @@IDENTITY en pymssql
-        # si solo se necesita la confirmación de la inserción.
-        sql = "INSERT INTO PersonajesShrek (nombre, correo) VALUES (%s, %s)"
-        cursor.execute(sql, (nombre, correo))
+        # La tabla tiene IDENTITY(1,1) para id; OUTPUT INSERTED.id regresa el id creado
+        sql = (f"INSERT INTO LecturasCimbra ({', '.join(CAMPOS)}) "
+               f"OUTPUT INSERTED.id VALUES ({', '.join(['%s'] * len(CAMPOS))})")
+        cursor.execute(sql, tuple(valores))
+        nuevo_id = cursor.fetchone()[0]
         conn.commit()
-        return jsonify({"mensaje": "Personaje creado con éxito"}), 201
+        print(f"Lectura #{nuevo_id} guardada: {dict(zip(CAMPOS, valores))}")
+        return jsonify({"mensaje": "Lectura creada con éxito", "id": nuevo_id}), 201
     except Exception as e:
         conn.rollback()
         return jsonify({"mensaje": f"Error al crear: {e}"}), 500
@@ -55,53 +82,63 @@ def crear_personaje():
         conn.close()
 
 
-@app.route('/personajes', methods=['GET'])
-def obtener_personajes():
+@app.route('/lecturas', methods=['GET'])
+def obtener_lecturas():
     conn = get_db_connection()
     if conn is None:
         return jsonify({"mensaje": "Error de conexión a la base de datos"}), 500
 
-    cursor = conn.cursor(as_dict=True) # Retorna resultados como diccionarios
+    cursor = conn.cursor(as_dict=True)  # Retorna resultados como diccionarios
     try:
-        sql = "SELECT id, nombre, correo FROM PersonajesShrek"
+        sql = f"SELECT id, fecha, {', '.join(CAMPOS)} FROM LecturasCimbra ORDER BY id DESC"
         cursor.execute(sql)
-        personajes = cursor.fetchall()
-        return jsonify(personajes), 200
+        lecturas = [formatear(l) for l in cursor.fetchall()]
+        return jsonify(lecturas), 200
     except Exception as e:
         return jsonify({"mensaje": f"Error al leer: {e}"}), 500
     finally:
         conn.close()
 
 
-@app.route('/personajes/<int:id>', methods=['GET'])
-def obtener_personaje(id):
+@app.route('/lecturas/<int:id>', methods=['GET'])
+def obtener_lectura(id):
     conn = get_db_connection()
     if conn is None:
         return jsonify({"mensaje": "Error de conexión a la base de datos"}), 500
 
     cursor = conn.cursor(as_dict=True)
     try:
-        sql = "SELECT id, nombre, correo FROM PersonajesShrek WHERE id = %s"
+        sql = f"SELECT id, fecha, {', '.join(CAMPOS)} FROM LecturasCimbra WHERE id = %s"
         cursor.execute(sql, (id,))
-        personaje = cursor.fetchone()
-        
-        if personaje:
-            return jsonify(personaje), 200
-        return jsonify({"mensaje": "Personaje no encontrado"}), 404
+        lectura = cursor.fetchone()
+
+        if lectura:
+            return jsonify(formatear(lectura)), 200
+        return jsonify({"mensaje": "Lectura no encontrada"}), 404
     except Exception as e:
         return jsonify({"mensaje": f"Error al leer: {e}"}), 500
     finally:
         conn.close()
 
 
-@app.route('/personajes/<int:id>', methods=['PUT'])
-def actualizar_personaje(id):
-    data = request.get_json()
-    nombre = data.get('nombre')
-    correo = data.get('correo')
-
-    if not nombre and not correo:
+@app.route('/lecturas/<int:id>', methods=['PUT'])
+def actualizar_lectura(id):
+    data = request.get_json(silent=True)
+    if not data:
         return jsonify({"mensaje": "No hay datos para actualizar"}), 400
+
+    # Prepara la consulta para actualizar solo los campos proporcionados
+    updates = []
+    params = []
+    for campo in CAMPOS:
+        if campo in data:
+            if not es_numero_o_null(data[campo]):
+                return jsonify({"mensaje": f"'{campo}' debe ser número o null"}), 400
+            updates.append(f"{campo} = %s")
+            params.append(data[campo])
+
+    if not updates:
+        return jsonify({"mensaje": "No hay campos válidos para actualizar"}), 400
 
     conn = get_db_connection()
     if conn is None:
@@ -109,29 +146,16 @@ def actualizar_personaje(id):
 
     cursor = conn.cursor()
     try:
-        # Prepara la consulta para actualizar solo los campos proporcionados
-        updates = []
-        params = []
-        if nombre:
-            updates.append("nombre = %s")
-            params.append(nombre)
-        if correo:
-            updates.append("correo = %s")
-            params.append(correo)
-
-        if not updates:
-            return jsonify({"mensaje": "No hay campos válidos para actualizar"}), 400
-            
-        sql = f"UPDATE PersonajesShrek SET {', '.join(updates)} WHERE id = %s"
+        sql = f"UPDATE LecturasCimbra SET {', '.join(updates)} WHERE id = %s"
         params.append(id)
-        
+
         cursor.execute(sql, tuple(params))
         conn.commit()
-        
+
         if cursor.rowcount == 0:
-            return jsonify({"mensaje": "Personaje no encontrado o sin cambios"}), 404
-            
-        return jsonify({"mensaje": "Personaje actualizado con éxito"}), 200
+            return jsonify({"mensaje": "Lectura no encontrada o sin cambios"}), 404
+
+        return jsonify({"mensaje": "Lectura actualizada con éxito"}), 200
     except Exception as e:
         conn.rollback()
         return jsonify({"mensaje": f"Error al actualizar: {e}"}), 500
@@ -139,22 +163,22 @@ def actualizar_personaje(id):
         conn.close()
 
 
-@app.route('/personajes/<int:id>', methods=['DELETE'])
-def eliminar_personaje(id):
+@app.route('/lecturas/<int:id>', methods=['DELETE'])
+def eliminar_lectura(id):
     conn = get_db_connection()
     if conn is None:
         return jsonify({"mensaje": "Error de conexión a la base de datos"}), 500
 
     cursor = conn.cursor()
     try:
-        sql = "DELETE FROM PersonajesShrek WHERE id = %s"
+        sql = "DELETE FROM LecturasCimbra WHERE id = %s"
         cursor.execute(sql, (id,))
         conn.commit()
-        
+
         if cursor.rowcount == 0:
-            return jsonify({"mensaje": "Personaje no encontrado"}), 404
-            
-        return jsonify({"mensaje": "Personaje eliminado con éxito"}), 200
+            return jsonify({"mensaje": "Lectura no encontrada"}), 404
+
+        return jsonify({"mensaje": "Lectura eliminada con éxito"}), 200
     except Exception as e:
         conn.rollback()
         return jsonify({"mensaje": f"Error al eliminar: {e}"}), 500
@@ -162,4 +186,5 @@ def eliminar_personaje(id):
         conn.close()
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    # debug=False: con el puerto público, el modo debug expone una consola que ejecuta código
+    app.run(debug=False, host='0.0.0.0', port=5000)
