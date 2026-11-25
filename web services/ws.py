@@ -14,7 +14,7 @@ PASSWORD = 'YourPassword123!'
 # Columnas de la tabla LecturasCimbra que se pueden escribir
 # (id y fecha las genera SQL Server solo)
 CAMPOS = ['temp_nucleo_DS18B20', 'temp_aire1_1DHT11', 'hum_aire1_1DHT11', 'temp_aire2_2DHT11',
-          'hum_aire2_2DHT11', 'hum_suelo_crudo_HD38', 'hum_suelo_calibrado_HD38']
+          'hum_aire2_2DHT11', 'hum_nucleo_crudo_HD38', 'hum_nucleo_calibrado_HD38']
 
 
 def get_db_connection():
