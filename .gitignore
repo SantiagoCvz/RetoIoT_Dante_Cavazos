@@ -1,0 +1,12 @@
+# Build del dashboard (se genera con npm run build)
+web services/static/app/
+
+# Dependencias de Node
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+dist/
+.vercel/

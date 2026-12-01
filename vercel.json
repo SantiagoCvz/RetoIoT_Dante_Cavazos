@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd 'web services/frontend' && npm ci",
+  "buildCommand": "cd 'web services/frontend' && npx tsc --noEmit && npx vite build --base / --outDir ../../dist --emptyOutDir",
+  "outputDirectory": "dist",
+  "framework": null
+}

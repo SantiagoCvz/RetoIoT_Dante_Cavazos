@@ -60,3 +60,80 @@ Para la presentación de la semana 10, cada equipo debe llevar:
 | **Total** | **100** | | | | |
 
 El equipo debe estar preparado para explicar y defender las decisiones técnicas tomadas en cada componente, ya que la presentación final forma parte de cómo se valora el prototipo, no solo su funcionamiento durante la demostración.
+
+## 5. Dashboard
+
+Panel web en tiempo real (TypeScript + Vite + Chart.js) servido por el mismo Flask de `web services/ws.py`. Tiene tres vistas: **Panel** (KPIs, gráficas de temperatura y humedad, estado de sensores), **Lecturas** (tabla filtrable con exportación a CSV) y **Sensores** (detalle por sensor, huecos y eventos). Consulta la API cada 5 s con `despues_de=<último id>` y avisa si pasan más de 60 s sin lecturas.
+
+### 5.1 Instalar
+
+Con SQL Server corriendo en Docker (puerto 1433) y la tabla `LecturasCimbra` creada:
+
+```bash
+cd "web services"
+pip install -r requirements.txt
+cd frontend
+npm install
+```
+
+### 5.2 Desarrollar
+
+En una terminal, la API:
+
+```bash
+cd "web services"
+python ws.py
+```
+
+En otra, el servidor de Vite con recarga en caliente (redirige `/lecturas` a `http://localhost:5000`):
+
+```bash
+cd "web services/frontend"
+npm run dev
+```
+
+Abre `http://localhost:5173/app/`. Para tener datos sin el ESP32, en una tercera terminal:
+
+```bash
+cd "web services"
+python scripts/simular.py
+```
+
+El simulador hace `POST /lecturas` cada 2 s (`--intervalo 20` para el ritmo real), manda `null` en el DHT11 #2 siempre y en el DS18B20 de vez en cuando, y cada 60 envíos se detiene 70 s para probar el aviso "Sin datos" (`--pausa-cada 0` lo desactiva).
+
+`npm run typecheck` revisa los tipos sin compilar.
+
+### 5.3 Desplegar
+
+```bash
+cd "web services/frontend"
+npm run build
+```
+
+```bash
+cd "web services"
+python ws.py
+```
+
+`npm run build` deja el sitio en `web services/static/app/` (ignorado por git). Flask sirve `index.html` en `/` y los archivos en `/app/...`, así que el dashboard queda en `http://localhost:5000/` (en Codespaces, la URL pública del puerto 5000). Hay que volver a compilar después de cada cambio del frontend.
+
+### 5.4 Endpoints nuevos
+
+Todas las fechas son ISO 8601 en UTC (`2026-12-01T15:00:00Z`; sin zona se interpretan como UTC). Los errores responden `{"mensaje": ...}` con 400, 404 o 500. Los FLOAT se devuelven con 1 decimal.
+
+| Método y ruta | Descripción |
+|-|-|
+| `GET /lecturas?limite=N` | Las N más recientes (1–5000). Sin parámetros devuelve hasta 5000; con otros filtros, 200 por defecto. |
+| `GET /lecturas?despues_de=ID` | Solo `id > ID`, en orden ascendente (polling incremental). |
+| `GET /lecturas?desde=&hasta=` | Filtro por fecha (`hasta` exclusivo); combinable con `limite`. |
+| `GET /lecturas/ultima` | La lectura más reciente, o 404 si la tabla está vacía. |
+| `GET /lecturas/serie?desde=&hasta=&bucket=S` | Promedio por intervalos de S segundos (`AVG` ignora `NULL`) y `n` lecturas por intervalo; máximo 2000 puntos. `hasta` es opcional (ahora). |
+| `GET /lecturas/resumen?desde=&hasta=` | Total, lecturas con algún nulo, nulos/mín/máx/promedio por sensor, intervalo promedio y huecos > 60 s (`LAG`). Sin `desde`, últimas 24 h. |
+
+Los rangos 1H y 6H del dashboard usan lecturas crudas; 24H usa `bucket=300` y 7D `bucket=1800`.
+### 5.5 Vercel
+
+`vercel.json` compila solo el frontend (Vercel no puede alojar Flask con SQL Server). Para que muestre datos:
+
+1. Exponer el puerto 5000 como Public y arrancar la API permitiendo el dominio de Vercel: `CORS_ORIGEN=https://<proyecto>.vercel.app python ws.py`.
+2. En Vercel, definir la variable `VITE_API_URL` con la URL pública del puerto 5000 y volver a desplegar.

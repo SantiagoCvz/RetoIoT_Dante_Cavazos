@@ -1,0 +1,40 @@
+:root {
+  /* Tokens de diseño (prompt) */
+  --bg: #F7F4F0;
+  --surface: #FFFFFF;
+  --border: #ECE6DF;
+  --text: #211B16;
+  --muted: #8C837B;
+  --orange: #EA6A1F;
+  --orange-600: #D2560F;
+  --orange-100: #FDEBDD;
+  --orange-50: #FFF6EF;
+  --blue: #6FB7E0;
+  --stone: #A79B90;
+  --ok: #2F9E6B;
+  --ok-bg: #E6F5EE;
+  --bad: #D64545;
+  --bad-bg: #FCE9E9;
+  --warn-bg: #FFF1E2;
+
+  /* Tintas para texto pequeño con contraste AA (≥ 4.5:1 sobre su fondo) */
+  --muted-ink: #6F665E;
+  --orange-ink: #B4470A;
+  --orange-700: #C24E0C; /* fondo del botón primario: texto blanco a 4.8:1 */
+  --blue-ink: #2A6F99;
+  --ok-ink: #1D7449;
+  --bad-ink: #B02E2E;
+  --warn-ink: #8A3B0A;
+  --neutral-bg: #EFEAE4;
+  --blue-bg: #E5F2FA;
+  --warn-border: #F6D2AE;
+
+  --radio-tarjeta: 14px;
+  --radio-control: 10px;
+  --radio-chip: 8px;
+  --sombra: 0 1px 2px rgba(33, 27, 22, 0.04);
+  --fuente: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --lateral: 264px;
+
+  color-scheme: light;
+}
