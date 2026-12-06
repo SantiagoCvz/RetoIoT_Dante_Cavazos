@@ -1,139 +1,152 @@
-# Proyecto Final: Reto de IoT (TC1004B)
+# Cimbra Monitor · Reto IoT (TC1004B)
 
-## 1. Contexto y objetivo del proyecto
+Sistema IoT para monitorear el curado del concreto dentro de una cimbra. Un **ESP32** mide cada 20 s la temperatura del núcleo (DS18B20), la temperatura y humedad del aire (dos DHT11) y la humedad del núcleo (HD-38), y envía las lecturas a un **servicio web Flask** que las guarda en **SQL Server**. Un **dashboard web** en tiempo real (TypeScript + Chart.js, publicado en Vercel) muestra indicadores, gráficas, estado de cada sensor, huecos sin datos y una tabla exportable a CSV.
 
-El reto del curso consiste en diseñar e implementar, en equipo, una aplicación de Internet de las Cosas (IoT) que resuelva un problema real y actual. El sistema debe integrar hardware (sensores y/o actuadores), un backend con base de datos y servicio web, y una aplicación cliente que permita visualizar la información y, en su caso, controlar los actuadores. El cierre del reto es la presentación del prototipo funcional en la última semana.
+```
+ESP32 ──POST /lecturas──►  ws.py (Flask, puerto 5000, Codespaces)  ──►  SQL Server 2022 (Docker)
+                                  ▲
+Dashboard (Vercel) ──GET /lecturas/...── (cada 5 s)
+```
 
-Este documento describe los siete requerimientos obligatorios del proyecto final y la rúbrica con la que se evaluará cada uno.
+- Dashboard: https://retoiot-dante-cavazos.vercel.app
+- Diagrama de la base de datos: [docs/diagrama_bd.md](docs/diagrama_bd.md)
+- Enunciado y rúbrica del reto: [docs/enunciado_reto.md](docs/enunciado_reto.md)
 
-## 2. Requerimientos del proyecto
+## Estructura
 
-### 2.1 Solución de un problema real en la actualidad por medio de una aplicación de IoT
+```
+.devcontainer/devcontainer.json   Codespace con Python 3.12, Node 20 y Docker
+web services/
+├── ws.py                         API REST (CRUD + endpoints del dashboard)
+├── requirements.txt              flask, pymssql
+├── scripts/simular.py            simulador del ESP32 para pruebas
+└── frontend/                     dashboard (Vite + TypeScript + Chart.js)
+vercel.json                       compilación del dashboard en Vercel
+docs/                             diagrama de BD, maquetas y enunciado
+```
 
-El punto de partida del proyecto es un problema concreto y vigente (ambiental, agrícola, industrial, de seguridad, de salud, doméstico, etc.) que pueda resolverse o mitigarse mediante una solución de IoT. No basta con elegir sensores y después buscarles una justificación: el equipo debe poder explicar, con datos o referencias, por qué el problema es real y por qué una solución de IoT es pertinente para atenderlo.
+## Cómo correrlo
 
-### 2.2 Dos sensores y/o actuadores
+Todo se ejecuta en un **GitHub Codespace** del repositorio (Code → Codespaces → Create codespace on main).
 
-El sistema debe incluir al menos dos sensores, dos actuadores, o una combinación de ambos (por ejemplo, un sensor de humedad y un actuador que active una bomba de riego). Cada uno debe estar justificado en función del problema elegido, correctamente conectado al microcontrolador, y con su lectura o control verificado de forma individual antes de integrarlo al resto del sistema.
-
-### 2.3 Base de datos con al menos una tabla donde se guarde información de sensores
-
-La información capturada por los sensores (y, si aplica, el estado de los actuadores) debe almacenarse en una base de datos, en al menos una tabla diseñada específicamente para ese propósito, con los tipos de datos adecuados para cada lectura (numéricos, marcas de tiempo, identificadores de dispositivo, etc.). La captura debe ser automática, es decir, alimentada en tiempo real por el sistema y no cargada manualmente.
-
-### 2.4 Servicio web con operaciones CRUD para al menos una tabla
-
-Sobre esa tabla (o sobre otra tabla relevante del sistema), el equipo debe implementar un servicio web tipo API REST que exponga las cuatro operaciones CRUD (crear, leer, actualizar y eliminar registros), siguiendo el mismo patrón visto en clase con Flask: rutas claras, manejo del cuerpo de la petición en JSON, y respuestas consistentes para cada operación.
-
-### 2.5 Aplicación de escritorio o web que muestre información de sensores o controle actuadores
-
-El sistema necesita una aplicación cliente (de escritorio o web) que consuma el servicio web descrito en el punto anterior, ya sea para mostrar la información capturada por los sensores, para controlar los actuadores, o ambas cosas. Esta aplicación es la interfaz con la que un usuario final interactuaría con el sistema, por lo que debe ser funcional y clara, sin necesidad de que sea vistosa.
-
-### 2.6 Visualización de los datos en tiempo real y análisis, con al menos 3 indicadores distintos
-
-Además de mostrar los datos crudos, el proyecto debe incluir un tablero de visualización en tiempo real con al menos tres indicadores distintos derivados del análisis de los datos capturados (por ejemplo: promedio de una lectura en una ventana de tiempo, valor máximo o mínimo del día, número de eventos de activación de un actuador, porcentaje de tiempo fuera de un rango esperado, tendencia reciente). Los tres indicadores deben aportar información útil para interpretar el comportamiento del sistema, no ser variaciones triviales de un mismo dato.
-
-### 2.7 Prototipo funcional
-
-El entregable final es un prototipo funcional, es decir, el sistema completo (sensores/actuadores, base de datos, servicio web, aplicación cliente y visualización) integrado y operando de principio a fin, no solo sus componentes por separado. El equipo debe poder hacer una demostración en vivo.
-
-## 3. Entregable final
-
-Para la presentación de la semana 10, cada equipo debe llevar:
-
-- El prototipo funcional, listo para una demostración en vivo
-- El código fuente del proyecto (microcontrolador, servicio web, aplicación cliente), con un README que explique cómo correrlo
-- El modelo de la base de datos (diagrama o descripción de la tabla o tablas usadas)
-- El tablero de visualización con los tres indicadores, accesible durante la demostración
-- Una presentación breve que explique el problema resuelto, las decisiones técnicas tomadas y los resultados obtenidos
-
-## 4. Rúbrica de evaluación
-
-| Criterio | Puntos | Excelente | Bueno | Suficiente | No suficiente |
-|---|---|---|---|---|---|
-| Problema real y pertinencia de la solución IoT | 10 | El problema es real, está bien delimitado y es relevante; la solución de IoT propuesta se justifica claramente como respuesta a ese problema | El problema es real y relevante, pero la delimitación o la justificación de la solución es algo general | El problema es identificable pero vago, o se conecta débilmente con la solución de IoT propuesta | No queda claro qué problema real resuelve el proyecto, o la solución no tiene relación clara con IoT |
-| Sensores y/o actuadores (mínimo 2) | 15 | Al menos dos sensores o actuadores correctamente seleccionados, justificados y funcionando de forma confiable, con manejo adecuado de errores de lectura o control | Los dos sensores o actuadores funcionan correctamente, aunque sin manejo robusto de errores o sin justificar del todo su selección | Los dos sensores o actuadores están presentes pero con funcionamiento intermitente o lecturas poco confiables | Hay menos de dos sensores o actuadores, o no funcionan de forma demostrable |
-| Base de datos | 15 | La base de datos tiene al menos una tabla bien diseñada (tipos de datos adecuados, estructura clara) que almacena de forma automática y correcta la información de los sensores | La base de datos es funcional y guarda la información de los sensores, con algún aspecto de diseño mejorable | La base de datos está presente pero con errores de diseño, o no captura toda la información esperada | No hay una base de datos funcional, o los datos de los sensores no se guardan de forma confiable |
-| Servicio web con operaciones CRUD | 15 | El servicio web implementa correctamente las cuatro operaciones CRUD sobre la tabla correspondiente, con manejo adecuado de errores y respuestas consistentes en JSON | Las cuatro operaciones CRUD están implementadas y funcionan, con manejo de errores limitado | El servicio web está implementado pero falta una o más operaciones CRUD, o alguna no funciona correctamente | No hay un servicio web funcional, o no expone operaciones CRUD reales sobre la base de datos |
-| Aplicación de escritorio o web | 15 | La aplicación es funcional, con una interfaz clara, y muestra la información de los sensores o controla los actuadores de forma confiable, consumiendo el servicio web | La aplicación cumple su propósito, con una interfaz mejorable o alguna función limitada | La aplicación está presente pero con funcionalidad incompleta o problemas de usabilidad relevantes | No hay una aplicación funcional, o no se conecta realmente con los datos o servicios del sistema |
-| Visualización en tiempo real y análisis (3 indicadores) | 15 | El tablero muestra datos en tiempo real y al menos tres indicadores distintos, bien elegidos, que aportan información útil sobre el comportamiento del sistema | Hay al menos tres indicadores funcionando en tiempo real, aunque alguno aporta poco valor analítico o se parece demasiado a otro | La visualización está presente pero con menos de tres indicadores, sin actualización realmente en tiempo real, o con indicadores poco relevantes | No hay una visualización funcional, o los datos mostrados no corresponden a información real del sistema |
-| Prototipo funcional integrado | 15 | Todos los componentes (sensores/actuadores, base de datos, servicio web, aplicación, visualización) funcionan integrados de principio a fin, de forma estable, y el prototipo es demostrable en vivo | El prototipo integra todos los componentes y funciona en general, con alguna falla puntual o algo de intervención manual durante la demostración | El prototipo integra la mayoría de los componentes, pero requiere intervención frecuente o falla en partes relevantes durante la demostración | Los componentes funcionan de forma aislada, o no es posible demostrar un prototipo integrado funcionando |
-| **Total** | **100** | | | | |
-
-El equipo debe estar preparado para explicar y defender las decisiones técnicas tomadas en cada componente, ya que la presentación final forma parte de cómo se valora el prototipo, no solo su funcionamiento durante la demostración.
-
-## 5. Dashboard
-
-Panel web en tiempo real (TypeScript + Vite + Chart.js) servido por el mismo Flask de `web services/ws.py`. Tiene tres vistas: **Panel** (KPIs, gráficas de temperatura y humedad, estado de sensores), **Lecturas** (tabla filtrable con exportación a CSV) y **Sensores** (detalle por sensor, huecos y eventos). Consulta la API cada 5 s con `despues_de=<último id>` y avisa si pasan más de 60 s sin lecturas.
-
-### 5.1 Instalar
-
-Con SQL Server corriendo en Docker (puerto 1433) y la tabla `LecturasCimbra` creada:
+### 1. SQL Server en Docker (solo la primera vez)
 
 ```bash
-cd "web services"
+docker run -e 'ACCEPT_EULA=Y' -e 'SA_PASSWORD=YourPassword123!' -p 1433:1433 --name sqlserver -d mcr.microsoft.com/mssql/server:2022-latest
+```
+
+Instalar `sqlcmd` (una línea a la vez):
+
+```bash
+curl https://packages.microsoft.com/keys/microsoft.asc | sudo tee /etc/apt/trusted.gpg.d/microsoft.asc
+curl https://packages.microsoft.com/config/ubuntu/20.04/prod.list | sudo tee /etc/apt/sources.list.d/mssql-release.list
+sudo apt update
+sudo apt install mssql-tools unixodbc-dev
+echo 'export PATH="$PATH:/opt/mssql-tools/bin"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+### 2. Crear la tabla (solo la primera vez, antes de enviar datos)
+
+Esperar ~30 s a que SQL Server termine de iniciar y ejecutar:
+
+```bash
+sqlcmd -S localhost -U sa -P 'YourPassword123!' -C -Q "CREATE TABLE LecturasCimbra (id INT IDENTITY(1,1) PRIMARY KEY, fecha DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), temp_nucleo_DS18B20 FLOAT NULL, temp_aire1_1DHT11 FLOAT NULL, hum_aire1_1DHT11 FLOAT NULL, temp_aire2_2DHT11 FLOAT NULL, hum_aire2_2DHT11 FLOAT NULL, hum_nucleo_crudo_HD38 INT NULL, hum_nucleo_calibrado_HD38 INT NULL); CREATE INDEX IX_LecturasCimbra_fecha ON LecturasCimbra (fecha);"
+```
+
+### 3. Levantar la API
+
+```bash
+cd "/workspaces/RetoIoT_Dante_Cavazos/web services"
 pip install -r requirements.txt
-cd frontend
+CORS_ORIGEN=https://retoiot-dante-cavazos.vercel.app python ws.py
+```
+
+`CORS_ORIGEN` es el dominio del dashboard en Vercel, **sin** `/` ni `#/panel` al final.
+
+### 4. Publicar el puerto
+
+En la pestaña **Puertos**, clic derecho en el **5000** → **Visibilidad del puerto** → **Public**. Copiar su URL (`https://<nombre>-5000.app.github.dev`) y comprobar en el navegador que `<URL>/lecturas/ultima` responde JSON.
+
+### 5. Enviar datos
+
+- **ESP32:** configurar en el firmware `POST <URL>/lecturas`.
+- **Sin la placa:** en otra terminal (botón **+**):
+
+  ```bash
+  cd "/workspaces/RetoIoT_Dante_Cavazos/web services"
+  python scripts/simular.py --url <URL>/lecturas
+  ```
+
+### 6. Abrir el dashboard
+
+**Opción A: Vercel.** Si la URL del puerto es nueva (Codespace nuevo), actualizarla y publicar:
+
+```bash
+cd /workspaces/RetoIoT_Dante_Cavazos
+echo "VITE_API_URL=<URL>" > "web services/frontend/.env.production"
+git add -f "web services/frontend/.env.production" && git commit -m "Nueva URL de Codespaces" && git push
+```
+
+Esperar a que el deployment diga **Ready** en Vercel y abrir https://retoiot-dante-cavazos.vercel.app (recargar con Cmd/Ctrl+Shift+R). El commit debe hacerlo el dueño de la cuenta de Vercel; en el plan Hobby, Vercel bloquea los deployments de commits de otros autores.
+
+**Opción B: servido por Flask (sin Vercel).**
+
+```bash
+cd "/workspaces/RetoIoT_Dante_Cavazos/web services/frontend"
 npm install
-```
-
-### 5.2 Desarrollar
-
-En una terminal, la API:
-
-```bash
-cd "web services"
-python ws.py
-```
-
-En otra, el servidor de Vite con recarga en caliente (redirige `/lecturas` a `http://localhost:5000`):
-
-```bash
-cd "web services/frontend"
-npm run dev
-```
-
-Abre `http://localhost:5173/app/`. Para tener datos sin el ESP32, en una tercera terminal:
-
-```bash
-cd "web services"
-python scripts/simular.py
-```
-
-El simulador hace `POST /lecturas` cada 2 s (`--intervalo 20` para el ritmo real), manda `null` en el DHT11 #2 siempre y en el DS18B20 de vez en cuando, y cada 60 envíos se detiene 70 s para probar el aviso "Sin datos" (`--pausa-cada 0` lo desactiva).
-
-`npm run typecheck` revisa los tipos sin compilar.
-
-### 5.3 Desplegar
-
-```bash
-cd "web services/frontend"
 npm run build
 ```
 
+Reiniciar `ws.py` y abrir `<URL>/` (la misma URL del puerto 5000).
+
+### Al reabrir un Codespace pausado
+
+La URL y la base de datos se conservan. Solo hay que arrancar SQL Server y la API, y volver a poner el puerto 5000 en **Public**:
+
 ```bash
-cd "web services"
-python ws.py
+docker start sqlserver && until sqlcmd -S localhost -U sa -P 'YourPassword123!' -C -Q "SELECT 1" >/dev/null 2>&1; do echo "Esperando SQL Server..."; sleep 5; done && cd "/workspaces/RetoIoT_Dante_Cavazos/web services" && CORS_ORIGEN=https://retoiot-dante-cavazos.vercel.app python ws.py
 ```
 
-`npm run build` deja el sitio en `web services/static/app/` (ignorado por git). Flask sirve `index.html` en `/` y los archivos en `/app/...`, así que el dashboard queda en `http://localhost:5000/` (en Codespaces, la URL pública del puerto 5000). Hay que volver a compilar después de cada cambio del frontend.
+Consultar la base desde otra terminal:
 
-### 5.4 Endpoints nuevos
+```bash
+sqlcmd -S localhost -U sa -P 'YourPassword123!' -C -Q "SELECT TOP 10 * FROM LecturasCimbra ORDER BY id DESC"
+```
 
-Todas las fechas son ISO 8601 en UTC (`2026-12-01T15:00:00Z`; sin zona se interpretan como UTC). Los errores responden `{"mensaje": ...}` con 400, 404 o 500. Los FLOAT se devuelven con 1 decimal.
+Si se **borra** el Codespace se pierden la base de datos y la URL: repetir todo desde el paso 1 y actualizar la URL en Vercel y en el ESP32.
+
+## Desarrollo del dashboard
+
+Con `ws.py` corriendo en otra terminal:
+
+```bash
+cd "web services/frontend"
+npm install
+npm run dev
+```
+
+Abrir `http://localhost:5173/app/`. Vite redirige `/lecturas` a `http://localhost:5000`. `npm run typecheck` revisa los tipos.
+
+## API
+
+Fechas en ISO 8601 UTC; errores como `{"mensaje": ...}` con 400, 404 o 500.
 
 | Método y ruta | Descripción |
 |-|-|
-| `GET /lecturas?limite=N` | Las N más recientes (1–5000). Sin parámetros devuelve hasta 5000; con otros filtros, 200 por defecto. |
-| `GET /lecturas?despues_de=ID` | Solo `id > ID`, en orden ascendente (polling incremental). |
-| `GET /lecturas?desde=&hasta=` | Filtro por fecha (`hasta` exclusivo); combinable con `limite`. |
-| `GET /lecturas/ultima` | La lectura más reciente, o 404 si la tabla está vacía. |
-| `GET /lecturas/serie?desde=&hasta=&bucket=S` | Promedio por intervalos de S segundos (`AVG` ignora `NULL`) y `n` lecturas por intervalo; máximo 2000 puntos. `hasta` es opcional (ahora). |
-| `GET /lecturas/resumen?desde=&hasta=` | Total, lecturas con algún nulo, nulos/mín/máx/promedio por sensor, intervalo promedio y huecos > 60 s (`LAG`). Sin `desde`, últimas 24 h. |
+| `POST /lecturas` | Crea una lectura (la usa el ESP32). |
+| `GET /lecturas?limite=&despues_de=&desde=&hasta=` | Lista lecturas (máx. 5000); `despues_de` devuelve solo `id` mayores, en orden ascendente. |
+| `GET /lecturas/<id>` · `PUT` · `DELETE` | CRUD de una lectura. |
+| `GET /lecturas/ultima` | Lectura más reciente (404 si no hay). |
+| `GET /lecturas/serie?desde=&hasta=&bucket=` | Promedios por intervalo de `bucket` segundos (máx. 2000 puntos). |
+| `GET /lecturas/resumen?desde=&hasta=` | Totales, nulos, mín/máx/promedio por sensor y huecos > 60 s. |
 
-Los rangos 1H y 6H del dashboard usan lecturas crudas; 24H usa `bucket=300` y 7D `bucket=1800`.
-### 5.5 Vercel
+## Solución de problemas
 
-`vercel.json` compila solo el frontend (Vercel no puede alojar Flask con SQL Server). Para que muestre datos:
-
-1. Exponer el puerto 5000 como Public y arrancar la API permitiendo el dominio de Vercel: `CORS_ORIGEN=https://<proyecto>.vercel.app python ws.py`.
-2. En Vercel, definir la variable `VITE_API_URL` con la URL pública del puerto 5000 y volver a desplegar.
+| Síntoma | Causa y solución |
+|-|-|
+| Dashboard: "No se pudo conectar con la API" | El puerto 5000 está en Private o `ws.py` no corre. Ponerlo en Public y revisar la terminal. |
+| Dashboard: "Error HTTP 404" | El deployment de Vercel no tiene la URL del Codespace: actualizar `.env.production` (paso 6). |
+| La API responde pero el dashboard no muestra datos | `CORS_ORIGEN` mal escrito: debe ser exactamente `https://retoiot-dante-cavazos.vercel.app`. |
+| `sqlcmd`: "error during handshakes before login" | SQL Server sigue iniciando; esperar 30–60 s. Si persiste: `docker logs sqlserver --tail 20`. |
+| API: "Error de conexión a la base de datos" | El contenedor está apagado: `docker start sqlserver`. |
