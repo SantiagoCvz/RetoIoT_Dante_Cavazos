@@ -29,7 +29,7 @@ docs/                             diagrama de BD, maquetas y enunciado
 
 Todo se ejecuta en un **GitHub Codespace** del repositorio (Code → Codespaces → Create codespace on main).
 
-### 1. SQL Server en Docker (solo la primera vez)
+### 1. SQL Server en Docker (solo la primera ocasión)
 
 ```bash
 docker run -e 'ACCEPT_EULA=Y' -e 'SA_PASSWORD=YourPassword123!' -p 1433:1433 --name sqlserver -d mcr.microsoft.com/mssql/server:2022-latest
